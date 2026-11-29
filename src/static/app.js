@@ -40,6 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let searchQuery = "";
   let currentDay = "";
   let currentTimeRange = "";
+  let sharedActivity = new URLSearchParams(window.location.search).get("activity");
 
   // Authentication state
   let currentUser = null;
@@ -470,12 +471,26 @@ document.addEventListener("DOMContentLoaded", () => {
     Object.entries(filteredActivities).forEach(([name, details]) => {
       renderActivityCard(name, details);
     });
+
+    if (sharedActivity) {
+      const sharedCard = Array.from(activitiesList.children).find(
+        (card) => card.dataset.activity === sharedActivity
+      );
+      if (sharedCard) {
+        sharedCard.classList.add("shared-activity");
+        sharedCard.tabIndex = -1;
+        sharedCard.focus({ preventScroll: true });
+        sharedCard.scrollIntoView({ block: "center" });
+        sharedActivity = null;
+      }
+    }
   }
 
   // Function to render a single activity card
   function renderActivityCard(name, details) {
     const activityCard = document.createElement("div");
     activityCard.className = "activity-card";
+    activityCard.dataset.activity = name;
 
     // Calculate spots and capacity
     const totalSpots = details.max_participants;
@@ -570,6 +585,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       </div>
     `;
+
+    activityCard.appendChild(createActivitySharing(name, formattedSchedule));
 
     // Add click handlers for delete buttons
     const deleteButtons = activityCard.querySelectorAll(".delete-participant");
