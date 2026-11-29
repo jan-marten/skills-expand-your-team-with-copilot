@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const signupForm = document.getElementById("signup-form");
   const activityInput = document.getElementById("activity");
   const closeRegistrationModal = document.querySelector(".close-modal");
+  const sharedActivityNotice = document.getElementById("shared-activity-notice");
+  const showAllActivitiesButton = document.getElementById("show-all-activities");
 
   // Search and filter elements
   const searchInput = document.getElementById("activity-search");
@@ -40,6 +42,20 @@ document.addEventListener("DOMContentLoaded", () => {
   let searchQuery = "";
   let currentDay = "";
   let currentTimeRange = "";
+  let sharedActivity = new URLSearchParams(window.location.search).get("activity");
+
+  if (sharedActivity !== null) {
+    sharedActivityNotice.classList.remove("hidden");
+  }
+
+  showAllActivitiesButton.addEventListener("click", () => {
+    sharedActivity = null;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("activity");
+    window.history.replaceState(null, "", url);
+    sharedActivityNotice.classList.add("hidden");
+    displayFilteredActivities();
+  });
 
   // Authentication state
   let currentUser = null;
@@ -418,6 +434,10 @@ document.addEventListener("DOMContentLoaded", () => {
     let filteredActivities = {};
 
     Object.entries(allActivities).forEach(([name, details]) => {
+      if (sharedActivity !== null && name !== sharedActivity) {
+        return;
+      }
+
       const activityType = getActivityType(name, details.description);
 
       // Apply category filter
@@ -460,7 +480,7 @@ document.addEventListener("DOMContentLoaded", () => {
       activitiesList.innerHTML = `
         <div class="no-results">
           <h4>No activities found</h4>
-          <p>Try adjusting your search or filter criteria</p>
+          <p>${sharedActivity !== null ? "This activity may no longer be available, or it may not match your filters." : "Try adjusting your search or filter criteria"}</p>
         </div>
       `;
       return;
@@ -586,6 +606,69 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
     }
+
+    const shareSection = document.createElement("details");
+    shareSection.className = "share-section";
+    const shareSummary = document.createElement("summary");
+    shareSummary.textContent = "Share activity";
+    shareSummary.setAttribute("aria-label", `Share ${name}`);
+    shareSection.appendChild(shareSummary);
+
+    const shareUrl = new URL(window.location.pathname, window.location.origin);
+    shareUrl.searchParams.set("activity", name);
+    const shareText = `Check out ${name} at Mergington High School!`;
+    const shareLinks = document.createElement("div");
+    shareLinks.className = "share-links";
+
+    const whatsappUrl = new URL("https://wa.me/");
+    whatsappUrl.searchParams.set("text", `${shareText} ${shareUrl.href}`);
+    const facebookUrl = new URL("https://www.facebook.com/sharer/sharer.php");
+    facebookUrl.searchParams.set("u", shareUrl.href);
+
+    [
+      ["WhatsApp", whatsappUrl],
+      ["Facebook", facebookUrl],
+    ].forEach(([label, url]) => {
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = label;
+      link.setAttribute("aria-label", `Share ${name} on ${label}`);
+      shareLinks.appendChild(link);
+    });
+
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.textContent = "Copy link";
+    copyButton.setAttribute("aria-label", `Copy link to ${name}`);
+    const copyStatus = document.createElement("p");
+    copyStatus.className = "share-status";
+    copyStatus.setAttribute("role", "status");
+    const manualLink = document.createElement("input");
+    manualLink.className = "share-url hidden";
+    manualLink.value = shareUrl.href;
+    manualLink.readOnly = true;
+    manualLink.setAttribute("aria-label", `Link to ${name}`);
+    copyButton.addEventListener("click", async () => {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          throw new Error("Clipboard unavailable");
+        }
+        await navigator.clipboard.writeText(shareUrl.href);
+        copyStatus.textContent = "Link copied.";
+        manualLink.classList.add("hidden");
+      } catch (error) {
+        console.error("Could not copy activity link:", error);
+        copyStatus.textContent = "Could not copy automatically. Select and copy the link below.";
+        manualLink.classList.remove("hidden");
+        manualLink.focus();
+        manualLink.select();
+      }
+    });
+    shareLinks.appendChild(copyButton);
+    shareSection.append(shareLinks, copyStatus, manualLink);
+    activityCard.appendChild(shareSection);
 
     activitiesList.appendChild(activityCard);
   }
